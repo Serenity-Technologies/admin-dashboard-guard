@@ -47,12 +47,6 @@ return [
     'password_column' => env('ADMIN_DASHBOARD_PASSWORD_COLUMN', 'password'),
 
     /*
-    |  URL Key
-    | Defaults to passphrase
-    */
-
-    'url_key' => env('ADMIN_DASHBOARD_URL_KEY', 'passphrase'),
-    /*
     |--------------------------------------------------------------------------
     | Sanctum Token Support (optional)
     |--------------------------------------------------------------------------
@@ -65,6 +59,31 @@ return [
 
     'sanctum_support' => env('ADMIN_DASHBOARD_SANCTUM', true),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Stealth Mode (global default)
+    |--------------------------------------------------------------------------
+    |
+    | When true, unauthenticated requests to any protected page receive a
+    | 404 "Not Found" response instead of the passphrase entry form.
+    | The auth wall is invisible — the only way in is to carry the passphrase
+    | directly in the URL query string:
+    |
+    |   https://yourdomain.com/horizon?passphrase=<secret>
+    |
+    | This can also be toggled per-page inside 'protected_pages' using the
+    | 'stealth_mode' key, which overrides this global default.
+    |
+    */
+
+    'stealth_mode' => env('ADMIN_DASHBOARD_STEALTH', false),
+
+    /*
+    |  Stealth Key
+    | Defaults to passphrase
+    */
+
+    'url_key' => env('ADMIN_DASHBOARD_URL_KEY', 'passphrase'),
     /*
     |--------------------------------------------------------------------------
     | Protected Pages
@@ -83,6 +102,10 @@ return [
     |   passphrase_ttl – Minutes the passphrase verification window is valid (default: 10).
     |   session_ttl    – Minutes the full authenticated session is valid (default: 60).
     |   theme_color    – A Tailwind colour name used in the login views (default: 'blue').
+    |   stealth_mode   – When true, unauthenticated requests receive 404 instead of the
+    |                    passphrase form. Access is only possible by supplying the passphrase
+    |                    as a URL query param: /{path}?passphrase=<secret>.
+    |                    Overrides the global 'stealth_mode' setting for this page only.
     |
     | Built-in examples (Horizon & Telescope) are provided below.
     | Add or remove entries freely — the package registers everything dynamically.
@@ -98,6 +121,7 @@ return [
             'passphrase_ttl' => 10,
             'session_ttl'    => 60,
             'theme_color'    => 'purple',
+            // 'stealth_mode'   => true,  // override global default for this page
         ],
 
         'telescope' => [
@@ -107,6 +131,7 @@ return [
             'passphrase_ttl' => 10,
             'session_ttl'    => 60,
             'theme_color'    => 'indigo',
+            // 'stealth_mode'   => true,
         ],
 
         // Add any additional admin-restricted pages here, for example:

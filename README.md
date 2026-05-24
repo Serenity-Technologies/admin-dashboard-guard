@@ -196,14 +196,63 @@ The package automatically:
 
 ### `protected_pages` Options
 
-| Key              | Type           | Default       | Description                                         |
-|------------------|----------------|---------------|-----------------------------------------------------|
-| `path`           | `string`       | *(key name)*  | URL path segment (e.g. `'horizon'` → `/horizon`)    |
-| `gate`           | `string\|null` | `'view{Key}'` | Gate name to define. Set `null` to skip.            |
-| `session_prefix` | `string`       | *(key name)*  | Namespace prefix for session keys                   |
-| `passphrase_ttl` | `int`          | `10`          | Minutes the passphrase verification window is valid |
-| `session_ttl`    | `int`          | `60`          | Minutes the fully-authenticated session is valid    |
-| `theme_color`    | `string`       | `'blue'`      | Tailwind colour name used in the login views        |
+| Key              | Type           | Default          | Description                                                                                                   |
+|------------------|----------------|------------------|---------------------------------------------------------------------------------------------------------------|
+| `path`           | `string`       | *(key name)*     | URL path segment (e.g. `'horizon'` → `/horizon`)                                                              |
+| `gate`           | `string\|null` | `'view{Key}'`    | Gate name to define. Set `null` to skip.                                                                      |
+| `session_prefix` | `string`       | *(key name)*     | Namespace prefix for session keys                                                                             |
+| `passphrase_ttl` | `int`          | `10`             | Minutes the passphrase verification window is valid                                                           |
+| `session_ttl`    | `int`          | `60`             | Minutes the fully-authenticated session is valid                                                              |
+| `theme_color`    | `string`       | `'blue'`         | Tailwind colour name used in the login views                                                                  |
+| `stealth_mode`   | `bool`         | `false` (global) | When `true`, unauthenticated requests receive **404**. Overrides the global default for this page. |
+
+---
+
+## Stealth Mode
+
+When stealth mode is enabled the auth wall is completely invisible to unauthenticated
+requests. The passphrase form is **never shown** — every bare access attempt returns a
+plain **404 Not Found**, exactly as if the route did not exist.
+
+The only way in is to carry the passphrase directly in the URL query string:
+
+```
+https://yourdomain.com/horizon?passphrase=a8Kq2mRvXpLtN4sYdZbWcJeF7hUgOiTy
+```
+
+A valid passphrase silently redirects to the password step as normal. A **wrong**
+passphrase also returns 404 (not 401), so nothing about the auth wall is revealed.
+
+### Enable globally (all protected pages)
+
+```env
+# .env
+ADMIN_DASHBOARD_STEALTH=true
+```
+
+Or directly in the published config:
+
+```php
+'stealth_mode' => true,
+```
+
+### Enable per page (overrides the global default)
+
+```php
+'protected_pages' => [
+    'horizon' => [
+        // ...
+        'stealth_mode' => true,   // Horizon: 404 when unauthenticated
+    ],
+    'telescope' => [
+        // ...
+        'stealth_mode' => false,  // Telescope: still shows the passphrase form
+    ],
+],
+```
+
+> **Tip:** Combine stealth mode with a short `--delay` when generating passphrases
+> so the URL is valid only for a small window of time.
 
 ---
 

@@ -28,10 +28,11 @@ class AuthenticateAdminForDashboard
 
         $cfg = config("admin-dashboard-guard.protected_pages.{$tool}", []);
 
-        $prefix = $cfg['session_prefix'] ?? $tool;
-        $sessionTtl = $cfg['session_ttl'] ?? 60;
+        $prefix        = $cfg['session_prefix'] ?? $tool;
+        $sessionTtl    = $cfg['session_ttl']    ?? 60;
         $passphraseTtl = $cfg['passphrase_ttl'] ?? 10;
-        $toolPath = $cfg['path'] ?? $tool;
+        $toolPath      = $cfg['path']           ?? $tool;
+        $stealthMode   = $cfg['stealth_mode']   ?? config('admin-dashboard-guard.stealth_mode', false);
 
         $guard = config('admin-dashboard-guard.guard', 'admin');
         $passphraseColumn = config('admin-dashboard-guard.passphrase_column', 'passphrase');
@@ -78,7 +79,12 @@ class AuthenticateAdminForDashboard
                 return redirect()->to(route("{$tool}.password"));
             }
 
-            return response('Unauthorized', 401);
+            // Bad passphrase — in stealth mode pretend the page doesn't exist.
+            if ($stealthMode) {
+                app()->abort(404);
+            }
+
+            return app()->abort(401);
         }
 
         // ── 3. Password step (GET or POST to /{tool-path}/password) ───────────
@@ -89,7 +95,7 @@ class AuthenticateAdminForDashboard
                 $admin = $modelClass::find($request->session()->get($phraseKey));
 
                 if (! $admin) {
-                    return response('Not Found', 404);
+                    return app()->abort(404);
                 }
 
                 if ($request->isMethod('post')) {
@@ -125,7 +131,7 @@ class AuthenticateAdminForDashboard
             }
 
             // Passphrase window expired or not yet verified
-            return response('Unauthorized', 401);
+            return app()->abort(401);
         }
 
         // ── 4. Optional Sanctum bearer-token fallback ────────────────────────
@@ -149,10 +155,19 @@ class AuthenticateAdminForDashboard
             }
         }
 
-        // ── 5. No credentials — show passphrase form ─────────────────────────
+        // ── 5. No credentials ─────────────────────────────────────────────────
+        //
+        // Stealth mode: return 404 so the existence of the auth wall is not
+        // revealed. The only entry point is supplying the passphrase via the
+        // URL query string: GET /{tool-path}?passphrase=<secret>
+        if ($stealthMode) {
+            app()->abort(404);
+        }
+
+        // Normal mode: show the passphrase entry form.
         return response()->view('admin-dashboard-guard::passphrase-login', [
-            'toolName' => ucfirst($tool),
-            'toolPath' => $toolPath,
+            'toolName'   => ucfirst($tool),
+            'toolPath'   => $toolPath,
             'themeColor' => $this->themeColor($tool, $cfg),
         ], 401);
     }
