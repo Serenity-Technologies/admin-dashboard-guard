@@ -7,10 +7,12 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use SerenityTechnologies\AdminDashboardGuard\Concerns\ResolveModelTrait;
 use SerenityTechnologies\AdminDashboardGuard\Mail\AdminPassphrase;
 
 class GeneratePassphrases extends Command
 {
+    use ResolveModelTrait;
     /**
      * The name and signature of the console command.
      *
@@ -75,23 +77,5 @@ class GeneratePassphrases extends Command
         $this->info('Passphrases generated for all admin accounts.');
 
         return self::SUCCESS;
-    }
-
-    /**
-     * Resolve the model class from config.
-     */
-    private function resolveModel(): string
-    {
-        $model = config('admin-dashboard-guard.model');
-
-        if (! $model) {
-            $this->error(
-                '[admin-dashboard-guard] No model configured. ' .
-                'Set ADMIN_DASHBOARD_MODEL in your .env or publish config/admin-dashboard-guard.php.'
-            );
-            exit(self::FAILURE);
-        }
-
-        return $model;
     }
 }

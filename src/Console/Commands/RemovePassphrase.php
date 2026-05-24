@@ -3,9 +3,11 @@
 namespace SerenityTechnologies\AdminDashboardGuard\Console\Commands;
 
 use Illuminate\Console\Command;
+use SerenityTechnologies\AdminDashboardGuard\Concerns\ResolveModelTrait;
 
 class RemovePassphrase extends Command
 {
+    use ResolveModelTrait;
     /**
      * The name and signature of the console command.
      *
@@ -44,23 +46,5 @@ class RemovePassphrase extends Command
         $this->info("Passphrase removed for: {$admin->name} ({$admin->email})");
 
         return self::SUCCESS;
-    }
-
-    /**
-     * Resolve the model class from config.
-     */
-    private function resolveModel(): string
-    {
-        $model = config('admin-dashboard-guard.model');
-
-        if (! $model) {
-            $this->error(
-                '[admin-dashboard-guard] No model configured. ' .
-                'Set ADMIN_DASHBOARD_MODEL in your .env or publish config/admin-dashboard-guard.php.'
-            );
-            exit(self::FAILURE);
-        }
-
-        return $model;
     }
 }
