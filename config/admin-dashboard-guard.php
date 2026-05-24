@@ -1,0 +1,119 @@
+<?php
+
+return [
+
+    /*
+    |--------------------------------------------------------------------------
+    | Admin Guard Name
+    |--------------------------------------------------------------------------
+    |
+    | The name of the Laravel auth guard used to authenticate the admin.
+    | This guard must be defined in your application's config/auth.php.
+    |
+    */
+
+    'guard' => env('ADMIN_DASHBOARD_GUARD', 'admin'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Admin Model
+    |--------------------------------------------------------------------------
+    |
+    | The fully-qualified Eloquent model class used to look up accounts.
+    | The model must implement Illuminate\Contracts\Auth\Authenticatable
+    | and have the columns referenced by 'passphrase_column' and
+    | 'password_column' below.
+    |
+    | Example: App\Models\Admin::class
+    |
+    */
+
+    'model' => env('ADMIN_DASHBOARD_MODEL', null),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Model Column Names
+    |--------------------------------------------------------------------------
+    |
+    | The database column names used to verify credentials.
+    |
+    |   passphrase_column  – column that stores a Bcrypt-hashed passphrase
+    |   password_column    – column that stores the Bcrypt-hashed password
+    |
+    */
+
+    'passphrase_column' => env('ADMIN_DASHBOARD_PASSPHRASE_COLUMN', 'passphrase'),
+
+    'password_column' => env('ADMIN_DASHBOARD_PASSWORD_COLUMN', 'password'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Sanctum Token Support (optional)
+    |--------------------------------------------------------------------------
+    |
+    | When true, the middleware will also accept a valid Laravel Sanctum
+    | personal-access token as an alternative to the session-based flow.
+    | Requires laravel/sanctum to be installed.
+    |
+    */
+
+    'sanctum_support' => env('ADMIN_DASHBOARD_SANCTUM', true),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Protected Pages
+    |--------------------------------------------------------------------------
+    |
+    | Define every admin-restricted page the guard should protect here.
+    | Each key is the "tool name" (used as a route name prefix, session
+    | namespace, middleware alias, and gate name).
+    |
+    | Available options per page:
+    |
+    |   path           – The URL path for the page (defaults to the key name).
+    |   gate           – The authorization gate to define (defaults to "view{Ucfirst key}").
+    |                    Set to null to skip gate registration for this page.
+    |   session_prefix – Namespace for session keys (defaults to the key name).
+    |   passphrase_ttl – Minutes the passphrase verification window is valid (default: 10).
+    |   session_ttl    – Minutes the full authenticated session is valid (default: 60).
+    |   theme_color    – A Tailwind colour name used in the login views (default: 'blue').
+    |
+    | Built-in examples (Horizon & Telescope) are provided below.
+    | Add or remove entries freely — the package registers everything dynamically.
+    |
+    */
+
+    'protected_pages' => [
+
+        'horizon' => [
+            'path'           => 'horizon',
+            'gate'           => 'viewHorizon',
+            'session_prefix' => 'horizon',
+            'passphrase_ttl' => 10,
+            'session_ttl'    => 60,
+            'theme_color'    => 'purple',
+        ],
+
+        'telescope' => [
+            'path'           => 'telescope',
+            'gate'           => 'viewTelescope',
+            'session_prefix' => 'telescope',
+            'passphrase_ttl' => 10,
+            'session_ttl'    => 60,
+            'theme_color'    => 'indigo',
+        ],
+
+        // Add any additional admin-restricted pages here, for example:
+        //
+        // 'pulse' => [
+        //     'path'           => 'pulse',
+        //     'gate'           => 'viewPulse',
+        //     'session_prefix' => 'pulse',
+        //     'passphrase_ttl' => 10,
+        //     'session_ttl'    => 60,
+        //     'theme_color'    => 'rose',
+        // ],
+
+    ],
+
+];
