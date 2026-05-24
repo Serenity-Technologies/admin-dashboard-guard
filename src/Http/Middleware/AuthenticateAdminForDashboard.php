@@ -1,0 +1,175 @@
+<?php
+
+namespace SerenityTechnologies\AdminDashboardGuard\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Session;
+use Laravel\Sanctum\PersonalAccessToken;
+use RuntimeException;
+use SerenityTechnologies\AdminDashboardGuard\Concerns\ResolveModelTrait;
+use Symfony\Component\HttpFoundation\Response;
+
+class AuthenticateAdminForDashboard
+{
+    use ResolveModelTrait;
+    /**
+     * Handle an incoming request.
+     *
+     * @param  string  $tool  The key matching an entry in config('admin-dashboard-guard.protected_pages').
+     *
+     * @throws RuntimeException
+     */
+    public function handle(Request $request, Closure $next, string $tool = 'horizon'): Response
+    {
+        $modelClass = $this->resolveModel();
+
+        $cfg = config("admin-dashboard-guard.protected_pages.{$tool}", []);
+
+        $prefix = $cfg['session_prefix'] ?? $tool;
+        $sessionTtl = $cfg['session_ttl'] ?? 60;
+        $passphraseTtl = $cfg['passphrase_ttl'] ?? 10;
+        $toolPath = $cfg['path'] ?? $tool;
+
+        $guard = config('admin-dashboard-guard.guard', 'admin');
+        $passphraseColumn = config('admin-dashboard-guard.passphrase_column', 'passphrase');
+        $passwordColumn = config('admin-dashboard-guard.password_column', 'password');
+
+        $authKey = "{$prefix}_authenticated_admin_id";
+        $authExpKey = "{$prefix}_session_expires_at";
+        $phraseKey = "{$prefix}_passphrase_verified_admin_id";
+        $phraseExpKey = "{$prefix}_passphrase_verified_at";
+
+        // ── 1. Valid fully-authenticated session ─────────────────────────────
+        if ($request->session()->exists($authKey) &&
+            $request->session()->get($authExpKey) > now()->timestamp) {
+
+            $adminId = $request->session()->get($authKey);
+            $admin = $modelClass::find($adminId);
+
+            if ($admin) {
+                Auth::guard($guard)->setUser($admin);
+
+                return $next($request);
+            }
+        }
+
+        // Expire stale full-auth session
+        if ($request->session()->exists($authKey)) {
+            $request->session()->forget([$authKey, $authExpKey]);
+        }
+
+        // ── 2. Passphrase submitted (GET query-string) ────────────────────────
+        $passphrase = $request->input('passphrase');
+
+        if ($passphrase) {
+            $admin = $modelClass::whereNotNull($passphraseColumn)
+                ->get()
+                ->first(fn ($a) => Hash::check($passphrase, $a->{$passphraseColumn}));
+
+            if ($admin) {
+                $request->session()->put($phraseKey, $admin->getKey());
+                $request->session()->put($phraseExpKey, now()->addMinutes($passphraseTtl)->timestamp);
+                $request->session()->save();
+
+                return redirect()->to(route("{$tool}.password"));
+            }
+
+            return response('Unauthorized', 401);
+        }
+
+        // ── 3. Password step (GET or POST to /{tool-path}/password) ───────────
+        if ($request->is("{$toolPath}/password")) {
+            if (Session::exists($phraseKey) &&
+                $request->session()->get($phraseExpKey) > now()->timestamp) {
+
+                $admin = $modelClass::find($request->session()->get($phraseKey));
+
+                if (! $admin) {
+                    return response('Not Found', 404);
+                }
+
+                if ($request->isMethod('post')) {
+                    $password = $request->input('password');
+
+                    if ($password && Hash::check($password, $admin->{$passwordColumn})) {
+                        $request->session()->forget([$phraseKey, $phraseExpKey]);
+                        $request->session()->put($authKey, $admin->getKey());
+                        $request->session()->put($authExpKey, now()->addMinutes($sessionTtl)->timestamp);
+                        $request->session()->save();
+
+                        Auth::guard($guard)->setUser($admin);
+
+                        return redirect()->to('/'.$toolPath);
+                    }
+
+                    return response()->view('admin-dashboard-guard::password-login', [
+                        'error' => 'Invalid password.',
+                        'admin' => $admin,
+                        'toolName' => ucfirst($tool),
+                        'toolPath' => $toolPath,
+                        'themeColor' => $this->themeColor($tool, $cfg),
+                    ], 401);
+                }
+
+                // GET — show the password form
+                return response()->view('admin-dashboard-guard::password-login', [
+                    'admin' => $admin,
+                    'toolName' => ucfirst($tool),
+                    'toolPath' => $toolPath,
+                    'themeColor' => $this->themeColor($tool, $cfg),
+                ]);
+            }
+
+            // Passphrase window expired or not yet verified
+            return response('Unauthorized', 401);
+        }
+
+        // ── 4. Optional Sanctum bearer-token fallback ────────────────────────
+        if (config('admin-dashboard-guard.sanctum_support', true) &&
+            class_exists(PersonalAccessToken::class)) {
+
+            $token = $request->bearerToken();
+
+            if ($token) {
+                $accessToken = PersonalAccessToken::findToken($token);
+
+                if ($accessToken && ! $accessToken->expires_at?->isPast()) {
+                    $tokenable = $accessToken->tokenable;
+
+                    if ($tokenable instanceof $modelClass) {
+                        Auth::guard($guard)->setUser($tokenable);
+
+                        return $next($request);
+                    }
+                }
+            }
+        }
+
+        // ── 5. No credentials — show passphrase form ─────────────────────────
+        return response()->view('admin-dashboard-guard::passphrase-login', [
+            'toolName' => ucfirst($tool),
+            'toolPath' => $toolPath,
+            'themeColor' => $this->themeColor($tool, $cfg),
+        ], 401);
+    }
+
+    /**
+     * Resolve the theme colour for a given tool.
+     * Checks the per-page config first, then falls back to the legacy
+     * 'theme_colors' map, then 'blue'.
+     */
+    private function themeColor(string $tool, array $cfg = []): string
+    {
+        if (! empty($cfg['theme_color'])) {
+            return $cfg['theme_color'];
+        }
+
+        // Legacy fallback for apps that still use the old 'theme_colors' key.
+        $colors = config('admin-dashboard-guard.theme_colors', []);
+
+        return $colors[$tool] ?? 'blue';
+    }
+}
