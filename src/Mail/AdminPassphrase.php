@@ -21,7 +21,7 @@ class AdminPassphrase extends Mailable implements ShouldQueue
      */
     public function __construct(
         public readonly string $passphrase,
-        public string          $subject = 'Admin Dashboard Access Passphrase',
+        public $subject = 'Admin Dashboard Access Passphrase',
     ) {}
 
     /**
