@@ -47,6 +47,12 @@ return [
     'password_column' => env('ADMIN_DASHBOARD_PASSWORD_COLUMN', 'password'),
 
     /*
+    |  URL Key
+    | Defaults to passphrase
+    */
+
+    'url_key' => env('ADMIN_DASHBOARD_URL_KEY', 'passphrase'),
+    /*
     |--------------------------------------------------------------------------
     | Sanctum Token Support (optional)
     |--------------------------------------------------------------------------

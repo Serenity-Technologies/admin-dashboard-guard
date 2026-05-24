@@ -62,7 +62,8 @@ class AuthenticateAdminForDashboard
         }
 
         // ── 2. Passphrase submitted (GET query-string) ────────────────────────
-        $passphrase = $request->input('passphrase');
+        $urlKey = config('admin-dashboard-guard.url_key', 'passphrase');
+        $passphrase = $request->input($urlKey);
 
         if ($passphrase) {
             $admin = $modelClass::whereNotNull($passphraseColumn)
