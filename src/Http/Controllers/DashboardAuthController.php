@@ -8,14 +8,12 @@ use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use RuntimeException;
 use SerenityTechnologies\AdminDashboardGuard\Concerns\ResolveModelTrait;
 
 class DashboardAuthController extends Controller
 {
     use ResolveModelTrait;
     // ── Helpers ──────────────────────────────────────────────────────────────
-
 
     /**
      * Resolve the configured model class. Throws if not set.
@@ -87,7 +85,7 @@ class DashboardAuthController extends Controller
             ->get()
             ->first(fn ($a) => Hash::check($passphrase, $a->{$passphraseColumn}));
 
-        if ($admin) {
+        if ($admin && $this->authorizeAdmin($admin, $request, $tool)) {
             $request->session()->put("{$prefix}_passphrase_verified_admin_id", $admin->getKey());
             $request->session()->put("{$prefix}_passphrase_verified_at", now()->addMinutes($passphraseTtl)->timestamp);
             $request->session()->save();
@@ -114,7 +112,7 @@ class DashboardAuthController extends Controller
 
             $admin = ($this->model())::find($request->session()->get($phraseKey));
 
-            if (! $admin) {
+            if (! $admin || ! $this->authorizeAdmin($admin, $request, $tool)) {
                 return redirect()->to($this->toolPath($tool));
             }
 
@@ -149,7 +147,7 @@ class DashboardAuthController extends Controller
             $modelClass = $this->model();
             $admin = $modelClass::find($request->session()->get($phraseKey));
 
-            if (! $admin) {
+            if (! $admin || ! $this->authorizeAdmin($admin, $request, $tool)) {
                 return redirect()->to($this->toolPath($tool));
             }
 
@@ -157,17 +155,19 @@ class DashboardAuthController extends Controller
 
             if ($password) {
                 if (Hash::check($password, $admin->{$passwordColumn})) {
-                    $sessionTtl = $cfg['session_ttl'] ?? 60;
-                    $guard = config('admin-dashboard-guard.guard', 'admin');
+                    if ($this->authorizeAdmin($admin, $request, $tool)) {
+                        $sessionTtl = $cfg['session_ttl'] ?? 60;
+                        $guard = config('admin-dashboard-guard.guard', 'admin');
 
-                    $request->session()->forget([$phraseKey, $phraseExpKey]);
-                    $request->session()->put($authKey, $admin->getKey());
-                    $request->session()->put($authExpKey, now()->addMinutes($sessionTtl)->timestamp);
-                    $request->session()->save();
+                        $request->session()->forget([$phraseKey, $phraseExpKey]);
+                        $request->session()->put($authKey, $admin->getKey());
+                        $request->session()->put($authExpKey, now()->addMinutes($sessionTtl)->timestamp);
+                        $request->session()->save();
 
-                    Auth::guard($guard)->setUser($admin);
+                        Auth::guard($guard)->setUser($admin);
 
-                    return redirect()->to($this->toolPath($tool));
+                        return redirect()->to($this->toolPath($tool));
+                    }
                 }
 
                 return response()->view('admin-dashboard-guard::password-login', [

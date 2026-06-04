@@ -7,7 +7,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Session;
-use Laravel\Sanctum\PersonalAccessToken;
 use RuntimeException;
 use SerenityTechnologies\AdminDashboardGuard\Concerns\ResolveModelTrait;
 use Symfony\Component\HttpFoundation\Response;
@@ -15,6 +14,34 @@ use Symfony\Component\HttpFoundation\Response;
 class AuthenticateAdminForDashboard
 {
     use ResolveModelTrait;
+
+    /**
+     * The callback used to authorize the admin.
+     *
+     * @var (Closure(mixed, Request, string): bool)|null
+     */
+    protected static ?Closure $authCallback = null;
+
+    /**
+     * Register a custom callback to authorize the admin.
+     *
+     * @param  Closure(mixed, Request, string): bool  $callback
+     */
+    public static function checkUsing(Closure $callback): void
+    {
+        static::$authCallback = $callback;
+    }
+
+    /**
+     * Get the registered auth callback.
+     *
+     * @return (Closure(mixed, Request, string): bool)|null
+     */
+    public static function getAuthCallback(): ?Closure
+    {
+        return static::$authCallback;
+    }
+
     /**
      * Handle an incoming request.
      *
@@ -28,11 +55,11 @@ class AuthenticateAdminForDashboard
 
         $cfg = config("admin-dashboard-guard.protected_pages.{$tool}", []);
 
-        $prefix        = $cfg['session_prefix'] ?? $tool;
-        $sessionTtl    = $cfg['session_ttl']    ?? 60;
+        $prefix = $cfg['session_prefix'] ?? $tool;
+        $sessionTtl = $cfg['session_ttl'] ?? 60;
         $passphraseTtl = $cfg['passphrase_ttl'] ?? 10;
-        $toolPath      = $cfg['path']           ?? $tool;
-        $stealthMode   = $cfg['stealth_mode']   ?? config('admin-dashboard-guard.stealth_mode', false);
+        $toolPath = $cfg['path'] ?? $tool;
+        $stealthMode = $cfg['stealth_mode'] ?? config('admin-dashboard-guard.stealth_mode', false);
 
         $guard = config('admin-dashboard-guard.guard', 'admin');
         $passphraseColumn = config('admin-dashboard-guard.passphrase_column', 'passphrase');
@@ -50,7 +77,7 @@ class AuthenticateAdminForDashboard
             $adminId = $request->session()->get($authKey);
             $admin = $modelClass::find($adminId);
 
-            if ($admin) {
+            if ($admin && $this->authorizeAdmin($admin, $request, $tool)) {
                 Auth::guard($guard)->setUser($admin);
 
                 return $next($request);
@@ -71,7 +98,7 @@ class AuthenticateAdminForDashboard
                 ->get()
                 ->first(fn ($a) => Hash::check($passphrase, $a->{$passphraseColumn}));
 
-            if ($admin) {
+            if ($admin && $this->authorizeAdmin($admin, $request, $tool)) {
                 $request->session()->put($phraseKey, $admin->getKey());
                 $request->session()->put($phraseExpKey, now()->addMinutes($passphraseTtl)->timestamp);
                 $request->session()->save();
@@ -94,7 +121,7 @@ class AuthenticateAdminForDashboard
 
                 $admin = $modelClass::find($request->session()->get($phraseKey));
 
-                if (! $admin) {
+                if (! $admin || ! $this->authorizeAdmin($admin, $request, $tool)) {
                     return app()->abort(404);
                 }
 
@@ -102,14 +129,16 @@ class AuthenticateAdminForDashboard
                     $password = $request->input('password');
 
                     if ($password && Hash::check($password, $admin->{$passwordColumn})) {
-                        $request->session()->forget([$phraseKey, $phraseExpKey]);
-                        $request->session()->put($authKey, $admin->getKey());
-                        $request->session()->put($authExpKey, now()->addMinutes($sessionTtl)->timestamp);
-                        $request->session()->save();
+                        if ($this->authorizeAdmin($admin, $request, $tool)) {
+                            $request->session()->forget([$phraseKey, $phraseExpKey]);
+                            $request->session()->put($authKey, $admin->getKey());
+                            $request->session()->put($authExpKey, now()->addMinutes($sessionTtl)->timestamp);
+                            $request->session()->save();
 
-                        Auth::guard($guard)->setUser($admin);
+                            Auth::guard($guard)->setUser($admin);
 
-                        return redirect()->to('/'.$toolPath);
+                            return redirect()->to('/'.$toolPath);
+                        }
                     }
 
                     return response()->view('admin-dashboard-guard::password-login', [
@@ -136,17 +165,17 @@ class AuthenticateAdminForDashboard
 
         // ── 4. Optional Sanctum bearer-token fallback ────────────────────────
         if (config('admin-dashboard-guard.sanctum_support', true) &&
-            class_exists(PersonalAccessToken::class)) {
+            class_exists(Laravel\Sanctum\PersonalAccessToken::class)) {
 
             $token = $request->bearerToken();
 
             if ($token) {
-                $accessToken = PersonalAccessToken::findToken($token);
+                $accessToken = Laravel\Sanctum\PersonalAccessToken::findToken($token);
 
                 if ($accessToken && ! $accessToken->expires_at?->isPast()) {
                     $tokenable = $accessToken->tokenable;
 
-                    if ($tokenable instanceof $modelClass) {
+                    if ($tokenable instanceof $modelClass && $this->authorizeAdmin($tokenable, $request, $tool)) {
                         Auth::guard($guard)->setUser($tokenable);
 
                         return $next($request);
@@ -166,8 +195,8 @@ class AuthenticateAdminForDashboard
 
         // Normal mode: show the passphrase entry form.
         return response()->view('admin-dashboard-guard::passphrase-login', [
-            'toolName'   => ucfirst($tool),
-            'toolPath'   => $toolPath,
+            'toolName' => ucfirst($tool),
+            'toolPath' => $toolPath,
             'themeColor' => $this->themeColor($tool, $cfg),
         ], 401);
     }
