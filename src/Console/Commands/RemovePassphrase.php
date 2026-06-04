@@ -8,6 +8,7 @@ use SerenityTechnologies\AdminDashboardGuard\Concerns\ResolveModelTrait;
 class RemovePassphrase extends Command
 {
     use ResolveModelTrait;
+
     /**
      * The name and signature of the console command.
      *
@@ -28,9 +29,9 @@ class RemovePassphrase extends Command
      */
     public function handle(): int
     {
-        $email      = $this->argument('email');
+        $email = $this->argument('email');
         $modelClass = $this->resolveModel();
-        $admin      = $modelClass::where('email', $email)->first();
+        $admin = $modelClass::where('email', $email)->first();
 
         if (! $admin) {
             $this->error("No admin found with email: {$email}");

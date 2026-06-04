@@ -8,6 +8,7 @@ use SerenityTechnologies\AdminDashboardGuard\Concerns\ResolveModelTrait;
 class ClearPassphrases extends Command
 {
     use ResolveModelTrait;
+
     /**
      * The name and signature of the console command.
      *

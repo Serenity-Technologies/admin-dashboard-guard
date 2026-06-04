@@ -67,7 +67,7 @@ class AdminDashboardGuardServiceProvider extends ServiceProvider
 
         $this->app->booted(function () {
             $router = $this->app['router'];
-            $pages  = config('admin-dashboard-guard.protected_pages', []);
+            $pages = config('admin-dashboard-guard.protected_pages', []);
 
             foreach ($pages as $key => $page) {
                 // ── Middleware alias ───────────────────────────────────────────

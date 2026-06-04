@@ -13,6 +13,7 @@ use SerenityTechnologies\AdminDashboardGuard\Mail\AdminPassphrase;
 class GeneratePassphrase extends Command
 {
     use ResolveModelTrait;
+
     /**
      * The name and signature of the console command.
      *
@@ -36,13 +37,13 @@ class GeneratePassphrase extends Command
      */
     public function handle(): int
     {
-        $email  = $this->argument('email');
-        $delay  = (int) $this->option('delay');
+        $email = $this->argument('email');
+        $delay = (int) $this->option('delay');
         $length = max(16, (int) $this->option('length'));
-        $bcc    = $this->option('bcc');
+        $bcc = $this->option('bcc');
 
         $modelClass = $this->resolveModel();
-        $admin      = $modelClass::where('email', $email)->first();
+        $admin = $modelClass::where('email', $email)->first();
 
         if (! $admin) {
             $this->error("No admin found with email: {$email}");

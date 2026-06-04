@@ -17,7 +17,7 @@ class AdminPassphrase extends Mailable implements ShouldQueue
      * Create a new message instance.
      *
      * @param  string  $passphrase  The plain-text passphrase to include in the email.
-     * @param string $subject  Optional custom email subject.
+     * @param  string  $subject  Optional custom email subject.
      */
     public function __construct(
         public readonly string $passphrase,
