@@ -396,6 +396,59 @@ When `sanctum_support` is `true` and `laravel/sanctum` is installed, the middlew
 
 ---
 
+## Custom Authorization Conditions
+
+You can define additional custom conditions to authorize an admin before allowing dashboard access. This is useful for checking user roles, statuses, or other custom criteria.
+
+### 1. Global or Per-Page Config Condition Class
+
+Create an invokable/callable class that receives the admin model, the HTTP request, and the tool name:
+
+```php
+namespace App\Auth;
+
+use Illuminate\Http\Request;
+
+class AuthorizeAdminDashboardAccess
+{
+    public function __invoke(mixed $admin, Request $request, string $tool): bool
+    {
+        return $admin && in_array($admin->role, ['SuperAdmin', 'Admin', 'Developer']);
+    }
+}
+```
+
+Then register it globally in `config/admin-dashboard-guard.php`:
+
+```php
+'condition' => App\Auth\AuthorizeAdminDashboardAccess::class,
+```
+
+Or configure it per-page inside the `protected_pages` array:
+
+```php
+'protected_pages' => [
+    'horizon' => [
+        'path' => 'horizon',
+        'condition' => App\Auth\AuthorizeAdminDashboardAccess::class,
+    ],
+],
+```
+
+### 2. Runtime Callback (Closure)
+
+Alternatively, register a closure check dynamically in your `AppServiceProvider` (or any service provider) using the static `checkUsing` method:
+
+```php
+use SerenityTechnologies\AdminDashboardGuard\Http\Middleware\AuthenticateAdminForDashboard;
+
+AuthenticateAdminForDashboard::checkUsing(function ($admin, $request, $tool) {
+    return in_array($admin->role, ['SuperAdmin', 'Admin', 'Developer']);
+});
+```
+
+---
+
 ## Security Notes
 
 - Passphrases are **never stored in plain text** — only a bcrypt hash is saved in the database.

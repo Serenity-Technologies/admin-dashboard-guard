@@ -78,12 +78,24 @@ return [
 
     'stealth_mode' => env('ADMIN_DASHBOARD_STEALTH', false),
 
+    'url_key' => env('ADMIN_DASHBOARD_URL_KEY', 'passphrase'),
+
     /*
-    |  Stealth Key
-    | Defaults to passphrase
+    |--------------------------------------------------------------------------
+    | Custom Condition Class
+    |--------------------------------------------------------------------------
+    |
+    | An optional invokable/callable class name resolved from the container
+    | to perform custom condition checks on the authenticated admin model.
+    |
+    | The class will receive ($admin, $request, $tool) and must return a boolean.
+    |
+    | Can also be registered per-page under 'protected_pages'.
+    |
     */
 
-    'url_key' => env('ADMIN_DASHBOARD_URL_KEY', 'passphrase'),
+    'condition' => env('ADMIN_DASHBOARD_CONDITION', null),
+
     /*
     |--------------------------------------------------------------------------
     | Protected Pages
@@ -106,6 +118,9 @@ return [
     |                    passphrase form. Access is only possible by supplying the passphrase
     |                    as a URL query param: /{path}?passphrase=<secret>.
     |                    Overrides the global 'stealth_mode' setting for this page only.
+    |   condition      – An optional invokable/callable class name resolved from the container
+    |                    to perform custom condition checks on the authenticated admin model.
+    |                    Overrides the global 'condition' setting for this page only.
     |
     | Built-in examples (Horizon & Telescope) are provided below.
     | Add or remove entries freely — the package registers everything dynamically.
@@ -115,22 +130,22 @@ return [
     'protected_pages' => [
 
         'horizon' => [
-            'path'           => 'horizon',
-            'gate'           => 'viewHorizon',
+            'path' => 'horizon',
+            'gate' => 'viewHorizon',
             'session_prefix' => 'horizon',
             'passphrase_ttl' => 10,
-            'session_ttl'    => 60,
-            'theme_color'    => 'purple',
+            'session_ttl' => 60,
+            'theme_color' => 'purple',
             // 'stealth_mode'   => true,  // override global default for this page
         ],
 
         'telescope' => [
-            'path'           => 'telescope',
-            'gate'           => 'viewTelescope',
+            'path' => 'telescope',
+            'gate' => 'viewTelescope',
             'session_prefix' => 'telescope',
             'passphrase_ttl' => 10,
-            'session_ttl'    => 60,
-            'theme_color'    => 'indigo',
+            'session_ttl' => 60,
+            'theme_color' => 'indigo',
             // 'stealth_mode'   => true,
         ],
 
