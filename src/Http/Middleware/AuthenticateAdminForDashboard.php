@@ -75,16 +75,10 @@ class AuthenticateAdminForDashboard
             $request->session()->get($authExpKey) > now()->timestamp) {
 
             $adminId = $request->session()->get($authKey);
-            $admin = $modelClass::find((string) $adminId);
+            $admin = $modelClass::find($adminId);
 
             if ($admin && $this->authorizeAdmin($admin, $request, $tool)) {
-                // login() regenerates the session, so we must re-set the
-                // custom keys after it — otherwise they're flushed.
-                Auth::guard($guard)->login($admin);
-
-                // Re-establish our custom auth tracking keys.
-                $request->session()->put($authKey, (string) $admin->getKey());
-                $request->session()->put($authExpKey, now()->addMinutes($sessionTtl)->timestamp);
+                Auth::guard($guard)->setUser($admin);
 
                 return $next($request);
             }
@@ -137,12 +131,11 @@ class AuthenticateAdminForDashboard
                     if ($password && Hash::check($password, $admin->{$passwordColumn})) {
                         if ($this->authorizeAdmin($admin, $request, $tool)) {
                             $request->session()->forget([$phraseKey, $phraseExpKey]);
-
-                            Auth::guard($guard)->login($admin);
-
-                            // login() regenerates the session, so set custom keys AFTER it.
-                            $request->session()->put($authKey, (string) $admin->getKey());
+                            $request->session()->put($authKey, $admin->getKey());
                             $request->session()->put($authExpKey, now()->addMinutes($sessionTtl)->timestamp);
+                            $request->session()->save();
+
+                            Auth::guard($guard)->setUser($admin);
 
                             return redirect()->to('/'.$toolPath);
                         }
