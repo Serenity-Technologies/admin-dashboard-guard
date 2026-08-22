@@ -75,10 +75,10 @@ class AuthenticateAdminForDashboard
             $request->session()->get($authExpKey) > now()->timestamp) {
 
             $adminId = $request->session()->get($authKey);
-            $admin = $modelClass::find($adminId);
+            $admin = $modelClass::find((string) $adminId);
 
             if ($admin && $this->authorizeAdmin($admin, $request, $tool)) {
-                Auth::guard($guard)->setUser($admin);
+                Auth::guard($guard)->login($admin);
 
                 return $next($request);
             }
@@ -131,11 +131,11 @@ class AuthenticateAdminForDashboard
                     if ($password && Hash::check($password, $admin->{$passwordColumn})) {
                         if ($this->authorizeAdmin($admin, $request, $tool)) {
                             $request->session()->forget([$phraseKey, $phraseExpKey]);
-                            $request->session()->put($authKey, $admin->getKey());
+                            $request->session()->put($authKey, (string) $admin->getKey());
                             $request->session()->put($authExpKey, now()->addMinutes($sessionTtl)->timestamp);
                             $request->session()->save();
 
-                            Auth::guard($guard)->setUser($admin);
+                            Auth::guard($guard)->login($admin);
 
                             return redirect()->to('/'.$toolPath);
                         }
